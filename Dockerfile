@@ -20,13 +20,9 @@ RUN uv sync --frozen --no-dev --no-install-project
 # Menyalin seluruh kode proyek
 COPY . .
 
-# Mengumpulkan file static Django
-RUN SECRET_KEY=build-only DEBUG=False ALLOWED_HOSTS=localhost \
-    .venv/bin/python manage.py collectstatic --noinput
-
-# Membuat user non-root
+# Membuat user non-root dan direktori penyimpanan
 RUN useradd --create-home appuser \
-    && mkdir -p /app/media \
+    && mkdir -p /app/media /app/staticfiles /app/manifest \
     && chown -R appuser:appuser /app
 
 USER appuser
@@ -35,4 +31,4 @@ USER appuser
 EXPOSE 8000
 
 # Menjalankan Django menggunakan Gunicorn
-CMD [".venv/bin/gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000"]
+CMD ["sh", "-c", ".venv/bin/python manage.py collectstatic --noinput && .venv/bin/python manage.py migrate --noinput && .venv/bin/python manage.py seed_pcm && .venv/bin/python manage.py init_admin && .venv/bin/gunicorn config.wsgi:application --bind 0.0.0.0:${PORT:-8000}"]
